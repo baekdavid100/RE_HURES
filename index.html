@@ -136,6 +136,8 @@
             license_number: '11-2021-004821',
             office_name: '한성공인중개사사무소',
             role: 'USER',
+            approval_status: 'APPROVED',
+            created_at: yesterday,
           },
           {
             id: 'u-admin-1',
@@ -147,6 +149,8 @@
             license_number: 'ADMIN-001',
             office_name: '한성대학교 부동산 위탁교육센터',
             role: 'ADMIN',
+            approval_status: 'APPROVED',
+            created_at: yesterday,
           },
           {
             id: 'u-student-2',
@@ -158,6 +162,8 @@
             license_number: '11-2019-018293',
             office_name: '강남센트럴공인중개사',
             role: 'USER',
+            approval_status: 'APPROVED',
+            created_at: yesterday,
           },
           {
             id: 'u-student-3',
@@ -169,6 +175,8 @@
             license_number: '41-2020-009124',
             office_name: '분당프라임부동산',
             role: 'USER',
+            approval_status: 'APPROVED',
+            created_at: yesterday,
           },
           {
             id: 'u-student-4',
@@ -180,6 +188,21 @@
             license_number: '11-2022-003417',
             office_name: '마포리버공인중개사',
             role: 'USER',
+            approval_status: 'APPROVED',
+            created_at: yesterday,
+          },
+          {
+            id: 'u-student-pending-1',
+            email: 'new.broker@hures.kr',
+            password: 'password123',
+            full_name: '홍신규',
+            phone: '010-8812-3409',
+            member_type: '개업공인중개사',
+            license_number: '11-2026-001122',
+            office_name: '성북한성공인중개사사무소',
+            role: 'USER',
+            approval_status: 'PENDING',
+            created_at: now,
           },
         ],
         videos: [
@@ -498,11 +521,16 @@
 
       const user = getCurrentUser();
       const userProtected = ['courses', 'watch', 'mypage'];
-      const adminProtected = ['admin', 'admin-videos', 'admin-attendance', 'admin-notifications', 'admin-certificates'];
+      const adminProtected = ['admin', 'admin-members', 'admin-videos', 'admin-attendance', 'admin-notifications', 'admin-certificates'];
 
-      if (userProtected.includes(route) && !user) {
-        showToast('로그인이 필요합니다.', 'warning');
-        route = 'login';
+      if (userProtected.includes(route)) {
+        if (!user) {
+          showToast('로그인이 필요합니다.', 'warning');
+          route = 'login';
+        } else if (user.role === 'USER' && (user.approval_status || 'APPROVED') !== 'APPROVED') {
+          showToast('관리자 승인 완료 후 이용하실 수 있습니다.', 'warning');
+          route = 'pending-approval';
+        }
       } else if (adminProtected.includes(route)) {
         if (!user) {
           showToast('권한자 전용 로그인이 필요합니다.', 'warning');
@@ -529,11 +557,13 @@
         case 'login': main.innerHTML = viewLogin(); break;
         case 'admin-login': main.innerHTML = viewAdminLogin(); break;
         case 'signup': main.innerHTML = viewSignup(); break;
+        case 'pending-approval': main.innerHTML = viewPendingApproval(); break;
         case 'forgot': main.innerHTML = viewForgotPassword(); break;
         case 'courses': main.innerHTML = viewCourses(); break;
         case 'watch': renderWatchView(main, currentParam); break;
         case 'mypage': main.innerHTML = viewMyPage(); break;
         case 'admin': main.innerHTML = wrapAdminLayout('admin', viewAdminOverview()); break;
+        case 'admin-members': main.innerHTML = wrapAdminLayout('admin-members', viewAdminMembers()); break;
         case 'admin-videos': main.innerHTML = wrapAdminLayout('admin-videos', viewAdminVideos()); break;
         case 'admin-attendance': main.innerHTML = wrapAdminLayout('admin-attendance', viewAdminAttendance()); break;
         case 'admin-notifications': main.innerHTML = wrapAdminLayout('admin-notifications', viewAdminNotifications()); break;
@@ -790,6 +820,15 @@
         showToast('이메일 또는 비밀번호가 올바르지 않습니다.', 'error');
         return;
       }
+      const approval = u.approval_status || 'APPROVED';
+      if (approval === 'PENDING') {
+        showToast('관리자 승인 대기 중인 계정입니다. 승인 완료 후 로그인해 주세요.', 'warning');
+        return;
+      }
+      if (approval === 'REJECTED') {
+        showToast(`가입이 반려된 계정입니다.${u.rejection_reason ? ' 사유: ' + u.rejection_reason : ''}`, 'error');
+        return;
+      }
       state.currentUserId = u.id;
       saveState();
       showToast(`${u.full_name}님 로그인되었습니다.`, 'success');
@@ -822,7 +861,7 @@
       const id = 'u-social-' + Date.now();
       const newUser = {
         id,
-        email: `${provider.toLowerCase()}_user@hures.kr`,
+        email: `${provider.toLowerCase()}_user_${String(Date.now()).slice(-4)}@hures.kr`,
         password: '',
         full_name: `${provider} 수강생`,
         phone: '',
@@ -830,12 +869,13 @@
         license_number: '',
         office_name: '',
         role: 'USER',
+        approval_status: 'PENDING',
+        created_at: new Date().toISOString(),
       };
       state.profiles.push(newUser);
-      state.currentUserId = id;
       saveState();
-      showToast(`${provider} 계정으로 로그인되었습니다. 자격증 정보를 완성해 주세요.`, 'info');
-      navigate('mypage', 'onboarding');
+      showToast(`${provider} 가입 신청이 접수되었습니다. 관리자 승인 후 이용 가능합니다.`, 'info');
+      navigate('pending-approval', newUser.full_name);
     }
 
     function viewSignup() {
@@ -886,12 +926,37 @@
         license_number: document.getElementById('su-lic').value.trim(),
         office_name: document.getElementById('su-office').value.trim(),
         role: 'USER',
+        approval_status: 'PENDING',
+        created_at: new Date().toISOString(),
       };
       state.profiles.push(user);
-      state.currentUserId = user.id;
       saveState();
-      showToast('수강생 회원가입이 완료되었습니다!', 'success');
-      navigate('courses');
+      showToast('회원가입 신청이 접수되었습니다. 관리자 승인 후 로그인하실 수 있습니다.', 'success');
+      navigate('pending-approval', user.full_name);
+    }
+
+    function viewPendingApproval() {
+      const applicantName = typeof currentParam === 'string' && currentParam ? currentParam : '신청자';
+      return `
+        <div class="max-w-md mx-auto mt-10 bg-white p-8 rounded-2xl border border-slate-200 shadow-sm text-center space-y-4">
+          <div class="w-14 h-14 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
+            <i data-lucide="clock" class="w-7 h-7"></i>
+          </div>
+          <h1 class="text-xl font-bold text-slate-900">관리자 가입 승인 대기 중</h1>
+          <p class="text-sm text-slate-600 leading-relaxed">
+            <strong>${esc(applicantName)}</strong>님의 수강생 회원가입 신청이 정상 접수되었습니다.<br/>
+            한성대학교 위탁교육센터 담당자가 자격번호 및 중개사무소 정보를 확인한 뒤 승인하면 바로 로그인하여 수강하실 수 있습니다.
+          </p>
+          <div class="pt-2 flex flex-col gap-2">
+            <button onclick="navigate('login')" class="w-full py-2.5 rounded-lg bg-blue-900 text-white font-semibold text-sm hover:bg-blue-800">
+              로그인 화면으로 이동
+            </button>
+            <button onclick="navigate('home')" class="w-full py-2.5 rounded-lg border border-slate-300 text-slate-700 font-medium text-sm hover:bg-slate-50">
+              홈으로 돌아가기
+            </button>
+          </div>
+        </div>
+      `;
     }
 
     function viewForgotPassword() {
@@ -1416,8 +1481,10 @@
     // 7. Admin Views (Overview, Videos, Attendance/CSV, Notifications, Certs)
     // =========================================================================
     function wrapAdminLayout(active, contentHtml) {
+      const pendingCount = state.profiles.filter((p) => p.role === 'USER' && (p.approval_status || 'APPROVED') === 'PENDING').length;
       const menu = [
         { id: 'admin', label: '현황 대시보드', icon: 'layout-dashboard' },
+        { id: 'admin-members', label: '회원 승인 관리', icon: 'user-check', badge: pendingCount },
         { id: 'admin-videos', label: '영상 등록·관리', icon: 'video' },
         { id: 'admin-attendance', label: '출석부 · CSV', icon: 'clipboard-check' },
         { id: 'admin-notifications', label: '미출석자 독려', icon: 'bell-ring' },
@@ -1428,9 +1495,12 @@
           <aside class="w-full lg:w-56 shrink-0">
             <div class="bg-white rounded-2xl border border-slate-200 p-3 flex lg:flex-col gap-1 overflow-x-auto">
               ${menu.map((m) => `
-                <button onclick="navigate('${m.id}')" class="flex shrink-0 items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition ${active === m.id ? 'bg-blue-900 text-white' : 'text-slate-600 hover:bg-slate-100'}">
-                  <i data-lucide="${m.icon}" class="w-4 h-4"></i>
-                  <span>${m.label}</span>
+                <button onclick="navigate('${m.id}')" class="flex shrink-0 items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition ${active === m.id ? 'bg-blue-900 text-white' : 'text-slate-600 hover:bg-slate-100'}">
+                  <span class="inline-flex items-center gap-2.5">
+                    <i data-lucide="${m.icon}" class="w-4 h-4"></i>
+                    <span>${m.label}</span>
+                  </span>
+                  ${m.badge > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[11px] font-bold ${active === m.id ? 'bg-white text-blue-900' : 'bg-red-600 text-white'}">${m.badge}</span>` : ''}
                 </button>
               `).join('')}
             </div>
@@ -1440,14 +1510,134 @@
       `;
     }
 
+    let memberApprovalFilter = 'PENDING';
+    function viewAdminMembers() {
+      const students = state.profiles.filter((p) => p.role === 'USER');
+      const getStatus = (u) => u.approval_status || 'APPROVED';
+      const pendingCnt = students.filter((u) => getStatus(u) === 'PENDING').length;
+      const approvedCnt = students.filter((u) => getStatus(u) === 'APPROVED').length;
+      const rejectedCnt = students.filter((u) => getStatus(u) === 'REJECTED').length;
+
+      const filtered = students.filter((u) =>
+        memberApprovalFilter === 'ALL' ? true : getStatus(u) === memberApprovalFilter
+      );
+
+      const tabs = [
+        { id: 'PENDING', label: `승인 대기 (${pendingCnt})` },
+        { id: 'APPROVED', label: `승인 완료 (${approvedCnt})` },
+        { id: 'REJECTED', label: `반려 (${rejectedCnt})` },
+        { id: 'ALL', label: `전체 (${students.length})` },
+      ];
+
+      return `
+        <div class="space-y-6">
+          <div>
+            <h1 class="text-2xl font-bold text-slate-900">수강생 회원가입 승인 관리</h1>
+            <p class="text-sm text-slate-500 mt-1">신규 가입 신청자의 자격증 번호와 소속 중개사무소를 확인한 뒤 승인 또는 반려 처리합니다.</p>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            ${tabs.map((t) => `
+              <button onclick="memberApprovalFilter='${t.id}'; renderApp();" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition ${memberApprovalFilter === t.id ? 'bg-blue-900 text-white border-blue-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">
+                ${t.label}
+              </button>
+            `).join('')}
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-xs text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th class="px-5 py-3">신청자 / 구분</th>
+                  <th class="px-4 py-3">이메일 / 연락처</th>
+                  <th class="px-4 py-3">자격증 번호</th>
+                  <th class="px-4 py-3">소속 중개사무소</th>
+                  <th class="px-4 py-3">상태</th>
+                  <th class="px-4 py-3 text-right">승인 처리</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${filtered.map((u) => {
+                  const st = getStatus(u);
+                  return `
+                    <tr class="hover:bg-slate-50">
+                      <td class="px-5 py-3.5">
+                        <div class="font-bold text-slate-900">${esc(u.full_name)}</div>
+                        <div class="text-xs text-slate-500">${esc(u.member_type || '개업공인중개사')}</div>
+                      </td>
+                      <td class="px-4 py-3.5 text-xs">
+                        <div class="text-slate-800">${esc(u.email)}</div>
+                        <div class="text-slate-500">${esc(u.phone || '-')}</div>
+                      </td>
+                      <td class="px-4 py-3.5 font-mono text-xs text-slate-700">${esc(u.license_number || '미입력')}</td>
+                      <td class="px-4 py-3.5 text-xs text-slate-700">${esc(u.office_name || '미입력')}</td>
+                      <td class="px-4 py-3.5">
+                        ${st === 'APPROVED'
+                          ? `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">승인 완료</span>`
+                          : st === 'REJECTED'
+                            ? `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800">반려</span>`
+                            : `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">승인 대기</span>`}
+                        ${u.rejection_reason ? `<div class="text-[11px] text-red-600 mt-1">${esc(u.rejection_reason)}</div>` : ''}
+                      </td>
+                      <td class="px-4 py-3.5 text-right whitespace-nowrap space-x-1.5">
+                        ${st !== 'APPROVED' ? `
+                          <button onclick="updateMemberApproval('${u.id}', 'APPROVED')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">승인</button>
+                        ` : ''}
+                        ${st !== 'REJECTED' ? `
+                          <button onclick="updateMemberApproval('${u.id}', 'REJECTED')" class="px-3 py-1.5 rounded-lg border border-red-200 bg-red-50 text-red-700 text-xs font-semibold hover:bg-red-100">반려</button>
+                        ` : ''}
+                      </td>
+                    </tr>
+                  `;
+                }).join('') || `<tr><td colspan="6" class="px-5 py-10 text-center text-slate-400">해당 상태의 회원이 없습니다.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateMemberApproval(userId, nextStatus) {
+      const target = state.profiles.find((p) => p.id === userId);
+      if (!target) return;
+      if (nextStatus === 'REJECTED') {
+        const reason = prompt(`${target.full_name}님의 가입 반려 사유를 입력하세요 (선택):`, '자격증 번호 확인 불가');
+        if (reason === null) return;
+        target.rejection_reason = reason.trim();
+      } else {
+        target.rejection_reason = '';
+        target.approved_at = new Date().toISOString();
+      }
+      target.approval_status = nextStatus;
+      saveState();
+      showToast(
+        nextStatus === 'APPROVED'
+          ? `${target.full_name}님의 회원가입을 승인했습니다.`
+          : `${target.full_name}님의 회원가입을 반려했습니다.`,
+        nextStatus === 'APPROVED' ? 'success' : 'warning'
+      );
+      renderApp();
+    }
+
     function viewAdminOverview() {
       const rows = getAttendanceRows();
       const studentCount = state.profiles.filter((p) => p.role === 'USER').length;
+      const pendingCount = state.profiles.filter((p) => p.role === 'USER' && (p.approval_status || 'APPROVED') === 'PENDING').length;
       const doneCount = rows.filter((r) => r.status === 'COMPLETED').length;
       const avgRate = rows.length ? Math.round((doneCount / rows.length) * 100) : 0;
 
       return `
         <div class="space-y-6">
+          ${pendingCount > 0 ? `
+            <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div class="text-sm text-amber-900 font-semibold">
+                신규 수강생 가입 승인 대기 요청이 <strong>${pendingCount}건</strong> 있습니다.
+              </div>
+              <button onclick="navigate('admin-members')" class="px-3.5 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-bold hover:bg-amber-700">
+                회원 승인 관리로 이동 →
+              </button>
+            </div>
+          ` : ''}
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h1 class="text-2xl font-bold text-slate-900">관리자 현황 대시보드</h1>
