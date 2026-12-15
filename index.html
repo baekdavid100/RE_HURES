@@ -59,12 +59,20 @@
   <main id="app-main" class="flex-1 w-full max-w-6xl mx-auto px-4 py-6 sm:px-6 lg:px-8 pb-24 md:pb-10"></main>
 
   <!-- Footer -->
-  <footer class="border-t border-slate-200 bg-white py-6 px-4 text-center text-xs text-slate-500">
-    <div>© 2026 한성대학교 부동산 위탁교육센터 (hures.kr). All rights reserved.</div>
-    <div class="mt-2">
-      <button onclick="navigate('admin-login')" class="text-[11px] text-slate-400 hover:text-slate-600 underline-offset-2 hover:underline">
-        위탁교육센터 권한자 전용
-      </button>
+  <footer class="border-t border-slate-200 bg-white py-7 px-4 text-xs text-slate-500">
+    <div class="max-w-6xl mx-auto space-y-2.5 text-center sm:text-left">
+      <div class="flex flex-wrap items-center justify-center sm:justify-start gap-x-5 gap-y-2 text-slate-700 font-medium">
+        <button onclick="navigate('terms')" class="hover:text-blue-900 hover:underline">이용약관</button>
+        <button onclick="navigate('privacy')" class="font-bold text-slate-900 hover:text-blue-900 hover:underline">개인정보처리방침</button>
+        <button onclick="navigate('refund')" class="hover:text-blue-900 hover:underline">수강료 환불규정</button>
+        <button onclick="navigate('admin-login')" class="text-[11px] text-slate-400 hover:text-slate-600 sm:ml-auto">
+          위탁교육센터 권한자 전용
+        </button>
+      </div>
+      <div class="text-[11px] leading-relaxed text-slate-500">
+        기관명: 한성대학교 부동산 위탁교육센터 | 주소: 서울특별시 성북구 삼선교로 16길 116 | 문의: hures@hansung.ac.kr | 도메인: https://edu.hures.kr
+      </div>
+      <div class="text-[11px] text-slate-400">© 2026 한성대학교 부동산 위탁교육센터 (edu.hures.kr). All rights reserved.</div>
     </div>
   </footer>
 
@@ -100,6 +108,39 @@
       <div class="flex gap-2 pt-2">
         <button onclick="closeCompleteModal()" class="flex-1 py-2.5 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50">계속 시청</button>
         <button onclick="closeCompleteModal(); navigate('mypage')" class="flex-1 py-2.5 rounded-lg bg-blue-900 text-white text-sm font-semibold hover:bg-blue-800">수료증 발급</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Duplicate Account Rejoin / Merge Confirmation Modal -->
+  <div id="rejoin-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-200">
+      <div class="flex items-start gap-3">
+        <div class="w-11 h-11 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+          <i data-lucide="user-check" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <span id="rejoin-match-badge" class="inline-block px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-800 mb-1">중복 계정 감지</span>
+          <h2 class="text-lg font-bold text-slate-900">기존 계정이 확인되었습니다</h2>
+        </div>
+      </div>
+
+      <div id="rejoin-existing-info" class="rounded-xl bg-slate-50 border border-slate-200 p-4 text-xs text-slate-700 space-y-1"></div>
+
+      <p class="text-sm text-slate-700 leading-relaxed">
+        재가입하시면서 <strong>기존 계정의 수강실적(진도율·출석·수료증) 및 활동 내역을 통합</strong>하시겠습니까?
+      </p>
+
+      <div class="space-y-2 pt-1">
+        <button onclick="resolveDuplicateSignup('MERGE')" class="w-full py-2.5 px-4 rounded-xl bg-blue-900 text-white text-sm font-semibold hover:bg-blue-800 transition">
+          예 (Yes) — 기존 계정과 수강실적 통합하여 재가입
+        </button>
+        <button onclick="resolveDuplicateSignup('SEPARATE')" class="w-full py-2.5 px-4 rounded-xl border border-slate-300 bg-white text-slate-800 text-sm font-semibold hover:bg-slate-50 transition">
+          아니오 (No) — 새로운 계정으로 분리하여 가입
+        </button>
+        <button onclick="closeRejoinModal()" class="w-full py-2 text-xs text-slate-400 hover:text-slate-600">
+          취소
+        </button>
       </div>
     </div>
   </div>
@@ -142,7 +183,7 @@
           },
           {
             id: 'u-admin-1',
-            email: 'admin@hures.kr',
+            email: 'hures@hansung.ac.kr',
             password: 'admin1234!',
             full_name: '박관리',
             phone: '010-9876-5432',
@@ -208,7 +249,11 @@
           },
         ],
         payment_settings: {
-          tuition_amount: 50000,
+          tuition_by_category: {
+            연수교육: 40000,
+            직무교육: 40000,
+            실무교육: 220000,
+          },
           bank_name: '우리은행',
           account_number: '1005-802-202601',
           account_holder: '한성대학교 부동산 위탁교육센터',
@@ -218,7 +263,8 @@
             id: 'pay-seed-1',
             order_id: 'HSU-20261214-CARD01',
             user_id: 'u-student-1',
-            amount: 50000,
+            course_category: '연수교육',
+            amount: 40000,
             method: 'CARD',
             status: 'PAID',
             bank_name: '신한카드',
@@ -230,7 +276,8 @@
             id: 'pay-seed-2',
             order_id: 'HSU-20261215-BANK01',
             user_id: 'u-student-pending-1',
-            amount: 50000,
+            course_category: '실무교육',
+            amount: 220000,
             method: 'BANK_TRANSFER',
             status: 'AWAITING_DEPOSIT',
             bank_name: '우리은행',
@@ -411,9 +458,9 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           if (!parsed.payments) parsed.payments = [];
-          if (!parsed.payment_settings) {
+          if (!parsed.payment_settings || !parsed.payment_settings.tuition_by_category) {
             parsed.payment_settings = {
-              tuition_amount: 50000,
+              tuition_by_category: { 연수교육: 40000, 직무교육: 40000, 실무교육: 220000 },
               bank_name: '우리은행',
               account_number: '1005-802-202601',
               account_holder: '한성대학교 부동산 위탁교육센터',
@@ -605,6 +652,9 @@
         case 'admin-login': main.innerHTML = viewAdminLogin(); break;
         case 'signup': main.innerHTML = viewSignup(); break;
         case 'payment': main.innerHTML = viewPayment(); break;
+        case 'terms': main.innerHTML = viewLegalDoc('terms'); break;
+        case 'privacy': main.innerHTML = viewLegalDoc('privacy'); break;
+        case 'refund': main.innerHTML = viewLegalDoc('refund'); break;
         case 'pending-approval': main.innerHTML = viewPendingApproval(); break;
         case 'forgot': main.innerHTML = viewForgotPassword(); break;
         case 'courses': main.innerHTML = viewCourses(); break;
@@ -715,9 +765,9 @@
         <div class="space-y-8 py-4">
           <section class="rounded-3xl border border-slate-200 bg-white p-7 sm:p-12 shadow-sm">
             <span class="inline-flex items-center rounded-full bg-blue-50 border border-blue-200 px-3 py-1 text-xs font-bold text-blue-900 mb-4">
-              공인중개사 법정 위탁교육 공식 플랫폼 (hures.kr)
+              공인중개사 법정 위탁교육 공식 플랫폼 (edu.hures.kr)
             </span>
-            <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 leading-snug">
+            <h1 class="break-keep text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 leading-snug">
               언제 어디서나 신뢰할 수 있는<br/>
               <span class="text-blue-900">한성대학교 부동산 개업공인중개사 위탁교육</span>
             </h1>
@@ -830,7 +880,7 @@
             </div>
             <div>
               <label class="block text-sm font-medium text-slate-700 mb-1">권한자 이메일 *</label>
-              <input id="admin-email" type="email" required placeholder="admin@hures.kr" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-slate-900 focus:outline-none" />
+              <input id="admin-email" type="email" required placeholder="hures@hansung.ac.kr" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-slate-900 focus:outline-none" />
             </div>
             <div>
               <label class="block text-sm font-medium text-slate-700 mb-1">비밀번호 *</label>
@@ -958,22 +1008,88 @@
       `;
     }
 
+    let pendingDuplicateContext = null;
+
     function submitSignup(e) {
       e.preventDefault();
       const email = document.getElementById('su-email').value.trim().toLowerCase();
-      if (state.profiles.some((p) => p.email.toLowerCase() === email)) {
-        showToast('이미 등록된 이메일입니다.', 'error');
+      const password = document.getElementById('su-pw').value;
+      const full_name = document.getElementById('su-name').value.trim();
+      const phone = document.getElementById('su-phone').value.trim();
+      const member_type = document.getElementById('su-type').value;
+      const license_number = document.getElementById('su-lic').value.trim();
+      const office_name = document.getElementById('su-office').value.trim();
+
+      const normLic = license_number.replace(/\s+/g, '').toLowerCase();
+      const existingByEmail = state.profiles.find(
+        (p) => p.role === 'USER' && !p.archived && p.email.toLowerCase() === email
+      );
+      const existingByLic = normLic
+        ? state.profiles.find(
+            (p) =>
+              p.role === 'USER' &&
+              !p.archived &&
+              (p.license_number || '').replace(/\s+/g, '').toLowerCase() === normLic
+          )
+        : null;
+
+      const existing = existingByEmail || existingByLic;
+      if (existing) {
+        const matchLabel =
+          existingByEmail && existingByLic
+            ? '이메일 및 자격번호 중복'
+            : existingByEmail
+              ? '이메일 중복'
+              : '공인중개사 자격번호 중복';
+
+        const completedCnt = state.enrollments_attendance.filter(
+          (a) => a.user_id === existing.id && a.status === 'COMPLETED'
+        ).length;
+        const progressCnt = state.enrollments_attendance.filter(
+          (a) => a.user_id === existing.id
+        ).length;
+        const certCnt = state.certificates.filter(
+          (c) => c.user_id === existing.id
+        ).length;
+
+        pendingDuplicateContext = {
+          existingId: existing.id,
+          emailMatched: Boolean(existingByEmail),
+          form: { email, password, full_name, phone, member_type, license_number, office_name },
+        };
+
+        document.getElementById('rejoin-match-badge').textContent = matchLabel;
+        document.getElementById('rejoin-existing-info').innerHTML = `
+          <div class="flex justify-between"><span class="text-slate-500">기존 등록 성명</span><span class="font-bold text-slate-900">${esc(existing.full_name)}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">기존 이메일</span><span class="font-mono">${esc(existing.email)}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">자격번호 / 사무소</span><span>${esc(existing.license_number || '-')} · ${esc(existing.office_name || '-')}</span></div>
+          <div class="flex justify-between border-t border-slate-200 pt-1.5 mt-1.5">
+            <span class="text-slate-500">누적 수강실적</span>
+            <span class="font-bold text-blue-900">수강기록 ${progressCnt}건 · 이수완료 ${completedCnt}건 · 수료증 ${certCnt}건</span>
+          </div>
+        `;
+        const modal = document.getElementById('rejoin-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
         return;
       }
+
+      createFreshStudentAccount({ email, password, full_name, phone, member_type, license_number, office_name });
+    }
+
+    function createFreshStudentAccount(form) {
       const user = {
         id: 'u-' + Date.now(),
-        email,
-        password: document.getElementById('su-pw').value,
-        full_name: document.getElementById('su-name').value.trim(),
-        phone: document.getElementById('su-phone').value.trim(),
-        member_type: document.getElementById('su-type').value,
-        license_number: document.getElementById('su-lic').value.trim(),
-        office_name: document.getElementById('su-office').value.trim(),
+        email: form.email,
+        password: form.password,
+        full_name: form.full_name,
+        phone: form.phone,
+        member_type: form.member_type,
+        license_number: form.license_number,
+        office_name: form.office_name,
         role: 'USER',
         approval_status: 'PENDING',
         payment_status: 'UNPAID',
@@ -985,13 +1101,74 @@
       navigate('payment', user.id);
     }
 
+    function closeRejoinModal() {
+      pendingDuplicateContext = null;
+      const modal = document.getElementById('rejoin-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function resolveDuplicateSignup(mode) {
+      if (!pendingDuplicateContext) return;
+      const { existingId, emailMatched, form } = pendingDuplicateContext;
+      const existing = state.profiles.find((p) => p.id === existingId);
+      closeRejoinModal();
+      if (!existing) {
+        createFreshStudentAccount(form);
+        return;
+      }
+
+      if (mode === 'MERGE') {
+        // Yes: 기존 계정 정보 갱신 + 기존 수강실적(출석·진도·수료증·결제) 그대로 통합 유지
+        existing.email = form.email;
+        existing.password = form.password;
+        existing.full_name = form.full_name;
+        existing.phone = form.phone || existing.phone;
+        existing.member_type = form.member_type;
+        existing.license_number = form.license_number || existing.license_number;
+        existing.office_name = form.office_name || existing.office_name;
+        saveState();
+
+        if ((existing.approval_status || 'APPROVED') === 'APPROVED') {
+          state.currentUserId = existing.id;
+          saveState();
+          showToast('기존 계정과 수강실적(출석·수료증)을 통합하여 재가입을 완료했습니다!', 'success');
+          navigate('courses');
+        } else {
+          showToast('기존 계정과 통합되었습니다. 수강료 결제 완료 시 자동 승인됩니다.', 'info');
+          navigate('payment', existing.id);
+        }
+        return;
+      }
+
+      // No: 새로운 계정으로 완전히 분리하여 가입 (기존 계정의 활동/실적은 기존 계정에 보존)
+      if (emailMatched) {
+        existing.archived = true;
+        existing.email = `archived_${Date.now()}_${existing.email}`;
+      }
+      saveState();
+      showToast('기존 실적과 분리된 새 계정으로 수강신청을 진행합니다.', 'info');
+      createFreshStudentAccount(form);
+    }
+
     let selectedPayMethod = 'CARD';
+    let selectedPayCategory = '연수교육';
+    function getCategoryTuition(cat) {
+      const map = (state.payment_settings && state.payment_settings.tuition_by_category) || {
+        연수교육: 40000,
+        직무교육: 40000,
+        실무교육: 220000,
+      };
+      return map[cat] || 40000;
+    }
+
     function viewPayment() {
       const targetUserId = currentParam || state.currentUserId;
       const applicant = state.profiles.find((p) => p.id === targetUserId);
       if (!applicant) { navigate('login'); return ''; }
 
       const ps = state.payment_settings;
+      const selectedAmount = getCategoryTuition(selectedPayCategory);
       const latestPay = [...state.payments]
         .reverse()
         .find((p) => p.user_id === applicant.id);
@@ -1009,13 +1186,31 @@
             </p>
           </div>
 
+          <!-- 교육과정 구분 선택 -->
+          <div class="space-y-2">
+            <div class="text-xs font-bold text-slate-700">수강 교육과정 선택 *</div>
+            <div class="grid grid-cols-3 gap-2.5">
+              ${[
+                ['연수교육', 40000, '개업·소속'],
+                ['직무교육', 40000, '중개보조원'],
+                ['실무교육', 220000, '신규 개업'],
+              ].map(([cat, price, sub]) => `
+                <button type="button" ${awaitingBank ? 'disabled' : ''} onclick="selectedPayCategory='${cat}'; renderApp();" class="p-3 rounded-xl border-2 text-left transition ${selectedPayCategory === cat ? 'border-blue-900 bg-blue-50/70' : 'border-slate-200 hover:bg-slate-50'}">
+                  <div class="text-xs font-bold text-slate-900">${cat}</div>
+                  <div class="text-[11px] text-slate-500">${sub}</div>
+                  <div class="text-sm font-extrabold text-blue-900 mt-1">${price.toLocaleString()}원</div>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
           <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 flex items-center justify-between">
             <div>
-              <div class="text-xs text-slate-500">개업공인중개사 법정 위탁교육</div>
-              <div class="text-sm font-bold text-slate-900 mt-0.5">전체 온라인 강좌 및 공식 수료증 발급</div>
+              <div class="text-xs text-slate-500">개업공인중개사 법정 위탁교육 (${esc(awaitingBank ? (latestPay.course_category || selectedPayCategory) : selectedPayCategory)})</div>
+              <div class="text-sm font-bold text-slate-900 mt-0.5">온라인 강좌 및 공식 수료증 발급</div>
             </div>
             <div class="text-right">
-              <div class="text-lg font-extrabold text-blue-900">${ps.tuition_amount.toLocaleString()}원</div>
+              <div class="text-lg font-extrabold text-blue-900">${(awaitingBank ? latestPay.amount : selectedAmount).toLocaleString()}원</div>
               <div class="text-[11px] text-slate-400">VAT 포함</div>
             </div>
           </div>
@@ -1086,9 +1281,18 @@
                 </div>
               `}
 
+              <label class="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer">
+                <input id="pay-agree" type="checkbox" required class="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-900" />
+                <span class="leading-relaxed">
+                  [필수] <button type="button" onclick="navigate('terms')" class="text-blue-900 font-semibold underline">이용약관</button>,
+                  <button type="button" onclick="navigate('privacy')" class="text-blue-900 font-semibold underline">개인정보처리방침</button> 및
+                  <button type="button" onclick="navigate('refund')" class="text-blue-900 font-semibold underline">수강료 환불규정</button>에 동의합니다.
+                </span>
+              </label>
+
               <button type="submit" class="w-full py-3 rounded-xl bg-blue-900 text-white font-semibold text-sm hover:bg-blue-800 transition flex items-center justify-center gap-2">
                 <i data-lucide="lock" class="w-4 h-4"></i>
-                <span>${selectedPayMethod === 'CARD' ? `${ps.tuition_amount.toLocaleString()}원 신용카드 결제 및 즉시 자동 승인` : '은행 입금 계좌번호 발급받기'}</span>
+                <span>${selectedPayMethod === 'CARD' ? `${selectedAmount.toLocaleString()}원 (${selectedPayCategory}) 신용카드 결제 및 즉시 승인` : `${selectedAmount.toLocaleString()}원 (${selectedPayCategory}) 은행 입금 계좌 발급`}</span>
               </button>
             </form>
           `}
@@ -1106,6 +1310,7 @@
       if (!applicant) return;
 
       const ps = state.payment_settings;
+      const amount = getCategoryTuition(selectedPayCategory);
       const nowIso = new Date().toISOString();
       const orderId = `HSU-${nowIso.slice(0, 10).replace(/-/g, '')}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
 
@@ -1115,7 +1320,8 @@
           id: 'pay-' + Date.now(),
           order_id: orderId,
           user_id: applicant.id,
-          amount: ps.tuition_amount,
+          course_category: selectedPayCategory,
+          amount,
           method: 'CARD',
           status: 'PAID',
           bank_name: cardCompany,
@@ -1130,7 +1336,7 @@
         applicant.rejection_reason = '';
         state.currentUserId = applicant.id;
         saveState();
-        showToast('신용카드 결제가 완료되어 자동으로 수강 등록이 승인되었습니다!', 'success');
+        showToast(`${selectedPayCategory} (${amount.toLocaleString()}원) 신용카드 결제가 완료되어 자동 승인되었습니다!`, 'success');
         navigate('courses');
         return;
       }
@@ -1141,7 +1347,8 @@
         id: 'pay-' + Date.now(),
         order_id: orderId,
         user_id: applicant.id,
-        amount: ps.tuition_amount,
+        course_category: selectedPayCategory,
+        amount,
         method: 'BANK_TRANSFER',
         status: 'AWAITING_DEPOSIT',
         bank_name: bankName,
@@ -1199,20 +1406,101 @@
       `;
     }
 
-    function viewForgotPassword() {
+    function viewLegalDoc(kind) {
+      const docs = {
+        terms: {
+          title: '서비스 이용약관',
+          body: `<p>본 약관은 한성대학교 부동산 위탁교육센터(https://edu.hures.kr)의 개업공인중개사 법정 위탁교육 온라인 서비스 이용 조건을 규정합니다.</p><ul class="list-disc pl-5 space-y-1.5 mt-3"><li>수강생은 성명·자격번호·중개사무소명을 정확히 기재해야 하며, 수강료 결제 완료 시 자동 등록 승인됩니다.</li><li>출석은 기준 시청률(90% 이상) 정상 시청 시 인정되며, 건너뛰기·1.0배속 초과·대리 수강 시 수료가 취소될 수 있습니다.</li></ul>`,
+        },
+        privacy: {
+          title: '개인정보처리방침',
+          body: `<p>한성대학교 부동산 위탁교육센터는 법정 위탁교육 이수 관리, 결제·환불 처리, 수료증 발급 및 지자체 보고를 위해 성명, 이메일, 연락처, 자격번호, 중개사무소명, 시청 진도 및 결제 기록을 수집·이용합니다.</p><p class="mt-3">보유 기간: 대금결제 및 수료 기록 5년 (전자상거래법 및 공인중개사법 준용) · 개인정보 문의: <strong>hures@hansung.ac.kr</strong></p>`,
+        },
+        refund: {
+          title: '수강료 환불 및 결제 취소 규정',
+          body: `<p class="mb-3">평생교육법 시행령 학습비 반환 기준을 준용합니다.</p><ul class="list-disc pl-5 space-y-1.5"><li><strong>수강 시작 전 (진도율 0%)</strong>: 전액(100%) 환불</li><li><strong>총 과정 1/3 경과 전 (진도율 33% 미만)</strong>: 수강료의 2/3 환불</li><li><strong>총 과정 1/2 경과 전 (진도율 50% 미만)</strong>: 수강료의 1/2 환불</li><li><strong>총 과정 1/2 경과 후 또는 수료증 발급 완료 시</strong>: 환불 불가</li></ul><p class="mt-3 text-xs text-slate-500">환불 신청 및 문의: hures@hansung.ac.kr (카드 취소 3~5영업일 / 계좌 환불 3영업일 이내)</p>`,
+        },
+      };
+      const d = docs[kind] || docs.terms;
       return `
-        <div class="max-w-md mx-auto mt-10 bg-white p-7 rounded-2xl border border-slate-200 shadow-sm">
-          <button onclick="navigate('login')" class="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-blue-900 mb-4">
-            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> 로그인으로 돌아가기
-          </button>
-          <h1 class="text-xl font-bold text-slate-900">비밀번호 재설정</h1>
-          <p class="text-sm text-slate-500 mt-1">가입하신 이메일로 비밀번호 재설정 안내 링크를 발송합니다.</p>
-          <form onsubmit="event.preventDefault(); showToast('비밀번호 재설정 안내 메일이 발송되었습니다.', 'success'); navigate('login');" class="mt-5 space-y-4">
-            <input type="email" required placeholder="student@hures.kr" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm" />
-            <button type="submit" class="w-full py-2.5 rounded-lg bg-blue-900 text-white font-semibold text-sm hover:bg-blue-800">재설정 링크 보내기</button>
-          </form>
+        <div class="max-w-3xl mx-auto bg-white p-6 sm:p-10 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+          <button onclick="navigate('home')" class="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-blue-900">← 홈으로 돌아가기</button>
+          <h1 class="text-2xl font-bold text-slate-900">${d.title}</h1>
+          <div class="text-sm leading-relaxed text-slate-700">${d.body}</div>
         </div>
       `;
+    }
+
+    function viewForgotPassword() {
+      return `
+        <div class="max-w-md mx-auto mt-10 bg-white p-7 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+          <button onclick="navigate('login')" class="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-blue-900">
+            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> 로그인으로 돌아가기
+          </button>
+          <div>
+            <h1 class="text-xl font-bold text-slate-900">비밀번호 재설정</h1>
+            <p class="text-sm text-slate-500 mt-1">
+              가입 이메일을 입력하면 재설정 메일을 발송합니다.<br/>
+              <span class="text-xs text-slate-400">발송·문의 대표 이메일: hures@hansung.ac.kr</span>
+            </p>
+          </div>
+          <form onsubmit="submitForgotPassword(event)" class="space-y-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">가입 이메일 *</label>
+              <input id="fp-email" type="email" required placeholder="student@hures.kr" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">새 비밀번호 (로컬 계정 즉시 변경 시, 6자 이상)</label>
+              <input id="fp-newpw" type="password" minlength="6" placeholder="선택 입력 (입력 시 즉시 변경)" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-lg bg-blue-900 text-white font-semibold text-sm hover:bg-blue-800">비밀번호 재설정 요청</button>
+          </form>
+          <div class="border-t border-slate-100 pt-4 text-center">
+            <a href="mailto:hures@hansung.ac.kr?subject=%5B%ED%95%9C%EC%84%B1%EB%8C%80%20%EB%B6%80%EB%8F%99%EC%82%B0%20%EC%9C%84%ED%83%81%EA%B5%90%EC%9C%A1%5D%20%EB%B9%84%EB%B0%80%EB%B2%88%ED%98%B8%20%EC%9E%AC%EC%84%A4%EC%A0%95%20%EB%AC%B8%EC%9D%98" class="text-xs font-semibold text-blue-900 hover:underline">
+              메일이 도착하지 않나요? 담당자(hures@hansung.ac.kr)에게 직접 문의하기
+            </a>
+          </div>
+        </div>
+      `;
+    }
+
+    async function submitForgotPassword(e) {
+      e.preventDefault();
+      const email = document.getElementById('fp-email').value.trim().toLowerCase();
+      const newPw = document.getElementById('fp-newpw').value;
+
+      // 1. 로컬 계정이 존재하고 새 비밀번호가 입력된 경우 즉시 변경
+      const localUser = state.profiles.find((p) => p.email.toLowerCase() === email && p.role === 'USER');
+      if (localUser && newPw && newPw.length >= 6) {
+        localUser.password = newPw;
+        saveState();
+        showToast(`${email} 계정의 비밀번호가 새 비밀번호로 즉시 변경되었습니다.`, 'success');
+        navigate('login');
+        return;
+      }
+
+      // 2. Supabase Auth 실연동 비밀번호 재설정 메일 발송 시도
+      try {
+        const res = await fetch('https://upxodtnqxkenbzrflcmy.supabase.co/auth/v1/recover', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: 'sb_publishable_1sdZDX-8__snplq98bRazQ_8v4tz3sg',
+          },
+          body: JSON.stringify({
+            email,
+            redirect_to: 'https://edu.hures.kr/reset-password',
+          }),
+        });
+        if (res.ok) {
+          showToast(`${email} 주소로 비밀번호 재설정 안내 메일을 발송했습니다. (발신/문의: hures@hansung.ac.kr)`, 'success');
+          navigate('login');
+          return;
+        }
+      } catch {}
+
+      showToast(`재설정 요청이 접수되었습니다. 메일이 오지 않으면 hures@hansung.ac.kr로 문의해 주세요.`, 'info');
+      navigate('login');
     }
 
     // =========================================================================
@@ -1802,9 +2090,9 @@
                   const st = getStatus(u);
                   const latestPay = [...(state.payments || [])].reverse().find((p) => p.user_id === u.id);
                   const payBadge = latestPay?.status === 'PAID'
-                    ? `<span class="px-2 py-0.5 rounded bg-blue-50 text-blue-800 text-[11px] font-semibold">${latestPay.method === 'CARD' ? '카드' : '입금'} 결제완료</span>`
+                    ? `<span class="px-2 py-0.5 rounded bg-blue-50 text-blue-800 text-[11px] font-semibold">${esc(latestPay.course_category || '')} ${latestPay.amount ? (latestPay.amount / 10000) + '만원' : ''} ${latestPay.method === 'CARD' ? '카드완료' : '입금완료'}</span>`
                     : latestPay?.status === 'AWAITING_DEPOSIT'
-                      ? `<span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 text-[11px] font-semibold">입금대기 (${esc(latestPay.depositor_name)})</span>`
+                      ? `<span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 text-[11px] font-semibold">${esc(latestPay.course_category || '')} ${latestPay.amount ? (latestPay.amount / 10000) + '만원' : ''} 입금대기 (${esc(latestPay.depositor_name)})</span>`
                       : `<span class="text-xs text-slate-400">미결제</span>`;
                   return `
                     <tr class="hover:bg-slate-50">
