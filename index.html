@@ -137,6 +137,7 @@
             office_name: '한성공인중개사사무소',
             role: 'USER',
             approval_status: 'APPROVED',
+            payment_status: 'PAID',
             created_at: yesterday,
           },
           {
@@ -202,6 +203,40 @@
             office_name: '성북한성공인중개사사무소',
             role: 'USER',
             approval_status: 'PENDING',
+            payment_status: 'AWAITING_DEPOSIT',
+            created_at: now,
+          },
+        ],
+        payment_settings: {
+          tuition_amount: 50000,
+          bank_name: '우리은행',
+          account_number: '1005-802-202601',
+          account_holder: '한성대학교 부동산 위탁교육센터',
+        },
+        payments: [
+          {
+            id: 'pay-seed-1',
+            order_id: 'HSU-20261214-CARD01',
+            user_id: 'u-student-1',
+            amount: 50000,
+            method: 'CARD',
+            status: 'PAID',
+            bank_name: '신한카드',
+            depositor_name: '김한성',
+            paid_at: yesterday,
+            created_at: yesterday,
+          },
+          {
+            id: 'pay-seed-2',
+            order_id: 'HSU-20261215-BANK01',
+            user_id: 'u-student-pending-1',
+            amount: 50000,
+            method: 'BANK_TRANSFER',
+            status: 'AWAITING_DEPOSIT',
+            bank_name: '우리은행',
+            account_number: '1005-802-202601',
+            depositor_name: '홍신규',
+            paid_at: null,
             created_at: now,
           },
         ],
@@ -373,7 +408,19 @@
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) return JSON.parse(raw);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (!parsed.payments) parsed.payments = [];
+          if (!parsed.payment_settings) {
+            parsed.payment_settings = {
+              tuition_amount: 50000,
+              bank_name: '우리은행',
+              account_number: '1005-802-202601',
+              account_holder: '한성대학교 부동산 위탁교육센터',
+            };
+          }
+          return parsed;
+        }
       } catch {}
       const seed = getSeedData();
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(seed)); } catch {}
@@ -557,6 +604,7 @@
         case 'login': main.innerHTML = viewLogin(); break;
         case 'admin-login': main.innerHTML = viewAdminLogin(); break;
         case 'signup': main.innerHTML = viewSignup(); break;
+        case 'payment': main.innerHTML = viewPayment(); break;
         case 'pending-approval': main.innerHTML = viewPendingApproval(); break;
         case 'forgot': main.innerHTML = viewForgotPassword(); break;
         case 'courses': main.innerHTML = viewCourses(); break;
@@ -822,7 +870,8 @@
       }
       const approval = u.approval_status || 'APPROVED';
       if (approval === 'PENDING') {
-        showToast('관리자 승인 대기 중인 계정입니다. 승인 완료 후 로그인해 주세요.', 'warning');
+        showToast('수강료 결제 완료 시 즉시 자동 등록 승인됩니다. 결제 화면으로 이동합니다.', 'info');
+        navigate('payment', u.id);
         return;
       }
       if (approval === 'REJECTED') {
@@ -874,8 +923,8 @@
       };
       state.profiles.push(newUser);
       saveState();
-      showToast(`${provider} 가입 신청이 접수되었습니다. 관리자 승인 후 이용 가능합니다.`, 'info');
-      navigate('pending-approval', newUser.full_name);
+      showToast(`${provider} 가입 신청이 접수되었습니다. 수강료 결제 완료 시 자동 등록 승인됩니다.`, 'info');
+      navigate('payment', newUser.id);
     }
 
     function viewSignup() {
@@ -927,12 +976,203 @@
         office_name: document.getElementById('su-office').value.trim(),
         role: 'USER',
         approval_status: 'PENDING',
+        payment_status: 'UNPAID',
         created_at: new Date().toISOString(),
       };
       state.profiles.push(user);
       saveState();
-      showToast('회원가입 신청이 접수되었습니다. 관리자 승인 후 로그인하실 수 있습니다.', 'success');
-      navigate('pending-approval', user.full_name);
+      showToast('회원가입이 접수되었습니다. 신용카드 또는 은행 입금 결제 후 자동으로 등록 승인됩니다.', 'success');
+      navigate('payment', user.id);
+    }
+
+    let selectedPayMethod = 'CARD';
+    function viewPayment() {
+      const targetUserId = currentParam || state.currentUserId;
+      const applicant = state.profiles.find((p) => p.id === targetUserId);
+      if (!applicant) { navigate('login'); return ''; }
+
+      const ps = state.payment_settings;
+      const latestPay = [...state.payments]
+        .reverse()
+        .find((p) => p.user_id === applicant.id);
+      const awaitingBank = latestPay && latestPay.method === 'BANK_TRANSFER' && latestPay.status === 'AWAITING_DEPOSIT';
+
+      return `
+        <div class="max-w-lg mx-auto mt-6 bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-sm space-y-6">
+          <div>
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-900 mb-2">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> 결제 완료 시 자동 등록 승인
+            </span>
+            <h1 class="text-xl font-bold text-slate-900">위탁교육 수강료 결제</h1>
+            <p class="text-sm text-slate-500 mt-1">
+              <strong>${esc(applicant.full_name)}</strong>님 (${esc(applicant.office_name || '중개사무소')}) · 결제가 확인되면 즉시 자동 승인되어 수강을 시작할 수 있습니다.
+            </p>
+          </div>
+
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 flex items-center justify-between">
+            <div>
+              <div class="text-xs text-slate-500">개업공인중개사 법정 위탁교육</div>
+              <div class="text-sm font-bold text-slate-900 mt-0.5">전체 온라인 강좌 및 공식 수료증 발급</div>
+            </div>
+            <div class="text-right">
+              <div class="text-lg font-extrabold text-blue-900">${ps.tuition_amount.toLocaleString()}원</div>
+              <div class="text-[11px] text-slate-400">VAT 포함</div>
+            </div>
+          </div>
+
+          ${awaitingBank ? `
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-5 space-y-3">
+              <div class="flex items-center gap-2 font-bold text-emerald-900 text-sm">
+                <i data-lucide="landmark" class="w-5 h-5 text-emerald-600"></i>
+                은행 입금 대기 중 (가상계좌 발급 완료)
+              </div>
+              <div class="bg-white rounded-lg p-4 border border-emerald-200 space-y-1.5 text-sm">
+                <div class="flex justify-between"><span class="text-slate-500">주문번호</span><span class="font-mono font-semibold text-xs">${esc(latestPay.order_id)}</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">입금 은행</span><span class="font-bold">${esc(latestPay.bank_name)}</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">계좌번호</span><span class="font-mono font-bold text-blue-900">${esc(latestPay.account_number)}</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">예금주</span><span class="font-semibold">${esc(ps.account_holder)}</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">입금자명</span><span class="font-semibold">${esc(latestPay.depositor_name)}</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">입금 금액</span><span class="font-extrabold text-blue-900">${latestPay.amount.toLocaleString()}원</span></div>
+              </div>
+              <p class="text-xs text-emerald-800 leading-relaxed">
+                입금이 완료되면 PG 가상계좌 웹훅 또는 위탁교육센터 입금 확인을 통해 <strong>자동으로 수강 등록이 승인</strong>됩니다.
+              </p>
+              <button onclick="simulateBankDepositWebhook('${latestPay.order_id}')" class="w-full py-2.5 rounded-lg bg-emerald-700 text-white text-xs font-bold hover:bg-emerald-800">
+                (테스트) 은행 입금 완료 → 즉시 자동 등록 승인 체험
+              </button>
+            </div>
+          ` : `
+            <div class="grid grid-cols-2 gap-3">
+              <button type="button" onclick="selectedPayMethod='CARD'; renderApp();" class="p-4 rounded-xl border-2 text-left transition ${selectedPayMethod === 'CARD' ? 'border-blue-900 bg-blue-50/70' : 'border-slate-200 hover:bg-slate-50'}">
+                <i data-lucide="credit-card" class="w-5 h-5 text-blue-900 mb-2"></i>
+                <div class="font-bold text-sm text-slate-900">신용·체크카드</div>
+                <div class="text-xs text-slate-500 mt-0.5">결제 즉시 자동 승인</div>
+              </button>
+              <button type="button" onclick="selectedPayMethod='BANK_TRANSFER'; renderApp();" class="p-4 rounded-xl border-2 text-left transition ${selectedPayMethod === 'BANK_TRANSFER' ? 'border-blue-900 bg-blue-50/70' : 'border-slate-200 hover:bg-slate-50'}">
+                <i data-lucide="landmark" class="w-5 h-5 text-blue-900 mb-2"></i>
+                <div class="font-bold text-sm text-slate-900">은행 입금</div>
+                <div class="text-xs text-slate-500 mt-0.5">가상계좌 · 무통장</div>
+              </button>
+            </div>
+
+            <form onsubmit="submitPayment(event, '${applicant.id}')" class="space-y-4">
+              ${selectedPayMethod === 'CARD' ? `
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                  <div class="text-xs font-bold text-slate-700">신용카드 보안 결제 정보 (PG 암호화 연동)</div>
+                  <select id="pay-card-company" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                    <option value="신한카드">신한카드</option>
+                    <option value="삼성카드">삼성카드</option>
+                    <option value="현대카드">현대카드</option>
+                    <option value="KB국민카드">KB국민카드</option>
+                    <option value="우리카드">우리카드</option>
+                  </select>
+                  <input id="pay-card-num" type="text" required value="4123-****-****-9012" placeholder="카드번호" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white font-mono" />
+                </div>
+              ` : `
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">입금 은행</label>
+                    <select id="pay-bank-name" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                      <option value="우리은행">우리은행 (한성대 지정)</option>
+                      <option value="KB국민은행">KB국민은행</option>
+                      <option value="신한은행">신한은행</option>
+                      <option value="NH농협은행">NH농협은행</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">입금자명 *</label>
+                    <input id="pay-depositor" type="text" required value="${esc(applicant.full_name)}" placeholder="입금자 성명" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white" />
+                  </div>
+                </div>
+              `}
+
+              <button type="submit" class="w-full py-3 rounded-xl bg-blue-900 text-white font-semibold text-sm hover:bg-blue-800 transition flex items-center justify-center gap-2">
+                <i data-lucide="lock" class="w-4 h-4"></i>
+                <span>${selectedPayMethod === 'CARD' ? `${ps.tuition_amount.toLocaleString()}원 신용카드 결제 및 즉시 자동 승인` : '은행 입금 계좌번호 발급받기'}</span>
+              </button>
+            </form>
+          `}
+
+          <div class="text-center">
+            <button onclick="navigate('login')" class="text-xs text-slate-500 hover:underline">로그인 화면으로 돌아가기</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function submitPayment(e, userId) {
+      e.preventDefault();
+      const applicant = state.profiles.find((p) => p.id === userId);
+      if (!applicant) return;
+
+      const ps = state.payment_settings;
+      const nowIso = new Date().toISOString();
+      const orderId = `HSU-${nowIso.slice(0, 10).replace(/-/g, '')}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+
+      if (selectedPayMethod === 'CARD') {
+        const cardCompany = document.getElementById('pay-card-company')?.value || '신용카드';
+        state.payments.push({
+          id: 'pay-' + Date.now(),
+          order_id: orderId,
+          user_id: applicant.id,
+          amount: ps.tuition_amount,
+          method: 'CARD',
+          status: 'PAID',
+          bank_name: cardCompany,
+          account_number: '',
+          depositor_name: applicant.full_name,
+          paid_at: nowIso,
+          created_at: nowIso,
+        });
+        applicant.payment_status = 'PAID';
+        applicant.approval_status = 'APPROVED';
+        applicant.approved_at = nowIso;
+        applicant.rejection_reason = '';
+        state.currentUserId = applicant.id;
+        saveState();
+        showToast('신용카드 결제가 완료되어 자동으로 수강 등록이 승인되었습니다!', 'success');
+        navigate('courses');
+        return;
+      }
+
+      const bankName = document.getElementById('pay-bank-name')?.value || ps.bank_name;
+      const depositorName = document.getElementById('pay-depositor')?.value.trim() || applicant.full_name;
+      state.payments.push({
+        id: 'pay-' + Date.now(),
+        order_id: orderId,
+        user_id: applicant.id,
+        amount: ps.tuition_amount,
+        method: 'BANK_TRANSFER',
+        status: 'AWAITING_DEPOSIT',
+        bank_name: bankName,
+        account_number: ps.account_number,
+        depositor_name: depositorName,
+        paid_at: null,
+        created_at: nowIso,
+      });
+      applicant.payment_status = 'AWAITING_DEPOSIT';
+      saveState();
+      showToast('은행 입금 계좌가 발급되었습니다. 입금 완료 시 자동으로 등록 승인됩니다.', 'info');
+      renderApp();
+    }
+
+    function simulateBankDepositWebhook(orderId) {
+      const pay = state.payments.find((p) => p.order_id === orderId);
+      if (!pay) return;
+      const applicant = state.profiles.find((p) => p.id === pay.user_id);
+      const nowIso = new Date().toISOString();
+      pay.status = 'PAID';
+      pay.paid_at = nowIso;
+      if (applicant) {
+        applicant.payment_status = 'PAID';
+        applicant.approval_status = 'APPROVED';
+        applicant.approved_at = nowIso;
+        applicant.rejection_reason = '';
+        state.currentUserId = applicant.id;
+      }
+      saveState();
+      showToast('은행 입금이 확인되어 자동으로 수강 등록이 승인되었습니다!', 'success');
+      navigate('courses');
     }
 
     function viewPendingApproval() {
@@ -1552,13 +1792,20 @@
                   <th class="px-4 py-3">이메일 / 연락처</th>
                   <th class="px-4 py-3">자격증 번호</th>
                   <th class="px-4 py-3">소속 중개사무소</th>
-                  <th class="px-4 py-3">상태</th>
-                  <th class="px-4 py-3 text-right">승인 처리</th>
+                  <th class="px-4 py-3">결제 / 입금 상태</th>
+                  <th class="px-4 py-3">승인 상태</th>
+                  <th class="px-4 py-3 text-right">처리</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
                 ${filtered.map((u) => {
                   const st = getStatus(u);
+                  const latestPay = [...(state.payments || [])].reverse().find((p) => p.user_id === u.id);
+                  const payBadge = latestPay?.status === 'PAID'
+                    ? `<span class="px-2 py-0.5 rounded bg-blue-50 text-blue-800 text-[11px] font-semibold">${latestPay.method === 'CARD' ? '카드' : '입금'} 결제완료</span>`
+                    : latestPay?.status === 'AWAITING_DEPOSIT'
+                      ? `<span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 text-[11px] font-semibold">입금대기 (${esc(latestPay.depositor_name)})</span>`
+                      : `<span class="text-xs text-slate-400">미결제</span>`;
                   return `
                     <tr class="hover:bg-slate-50">
                       <td class="px-5 py-3.5">
@@ -1571,6 +1818,7 @@
                       </td>
                       <td class="px-4 py-3.5 font-mono text-xs text-slate-700">${esc(u.license_number || '미입력')}</td>
                       <td class="px-4 py-3.5 text-xs text-slate-700">${esc(u.office_name || '미입력')}</td>
+                      <td class="px-4 py-3.5">${payBadge}</td>
                       <td class="px-4 py-3.5">
                         ${st === 'APPROVED'
                           ? `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">승인 완료</span>`
@@ -1581,7 +1829,7 @@
                       </td>
                       <td class="px-4 py-3.5 text-right whitespace-nowrap space-x-1.5">
                         ${st !== 'APPROVED' ? `
-                          <button onclick="updateMemberApproval('${u.id}', 'APPROVED')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">승인</button>
+                          <button onclick="updateMemberApproval('${u.id}', 'APPROVED')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">${latestPay?.status === 'AWAITING_DEPOSIT' ? '입금확인 · 승인' : '승인'}</button>
                         ` : ''}
                         ${st !== 'REJECTED' ? `
                           <button onclick="updateMemberApproval('${u.id}', 'REJECTED')" class="px-3 py-1.5 rounded-lg border border-red-200 bg-red-50 text-red-700 text-xs font-semibold hover:bg-red-100">반려</button>
@@ -1589,7 +1837,7 @@
                       </td>
                     </tr>
                   `;
-                }).join('') || `<tr><td colspan="6" class="px-5 py-10 text-center text-slate-400">해당 상태의 회원이 없습니다.</td></tr>`}
+                }).join('') || `<tr><td colspan="7" class="px-5 py-10 text-center text-slate-400">해당 상태의 회원이 없습니다.</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -1607,6 +1855,13 @@
       } else {
         target.rejection_reason = '';
         target.approved_at = new Date().toISOString();
+        target.payment_status = 'PAID';
+        for (const p of state.payments || []) {
+          if (p.user_id === userId && p.status === 'AWAITING_DEPOSIT') {
+            p.status = 'PAID';
+            p.paid_at = target.approved_at;
+          }
+        }
       }
       target.approval_status = nextStatus;
       saveState();
