@@ -837,7 +837,8 @@
             <button type="submit" class="w-full py-2.5 rounded-lg bg-blue-900 text-white font-semibold text-sm hover:bg-blue-800 transition">로그인</button>
           </form>
 
-          <!-- 간편 소셜 로그인 -->
+          <!-- 간편 소셜 로그인 (필요 시 ENABLE_SOCIAL_AUTH=true로 활성화) -->
+          ${window.ENABLE_SOCIAL_AUTH ? `
           <div class="mt-6">
             <div class="relative">
               <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200"></div></div>
@@ -852,6 +853,7 @@
               </button>
             </div>
           </div>
+          ` : ''}
 
           <div class="mt-6 text-center text-sm text-slate-600">
             아직 계정이 없으신가요?
