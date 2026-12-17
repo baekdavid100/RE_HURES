@@ -1454,63 +1454,85 @@
     // =========================================================================
     function viewCourses() {
       const user = getCurrentUser();
-      const videos = state.videos.filter((v) => v.is_published);
+      const registeredCourse = user.course_category || (user.member_type === '중개보조원' ? '직무교육' : '연수교육');
+      const videos = state.videos.filter((v) => v.is_published && v.category === registeredCourse);
+      const completedCount = videos.filter((v) => {
+        const rec = state.enrollments_attendance.find((e) => e.user_id === user.id && e.video_id === v.id);
+        return rec?.status === 'COMPLETED';
+      }).length;
       return `
-        <div class="space-y-6">
-          <div>
-            <h1 class="text-2xl font-bold text-slate-900">나의 위탁교육 강좌</h1>
-            <p class="text-sm text-slate-500 mt-1">기준 시청률을 달성하면 자동으로 출석이 인정되며 수료증을 즉시 발급받을 수 있습니다.</p>
+        <div class="max-w-4xl mx-auto space-y-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-900 text-white">
+                  <i data-lucide="book-open" class="w-3.5 h-3.5"></i> 등록 과정: ${esc(registeredCourse)}
+                </span>
+                <span class="text-xs font-semibold text-slate-500">${esc(user.full_name)}님 (${esc(user.member_type || '개업공인중개사')})</span>
+              </div>
+              <h1 class="text-2xl font-bold text-slate-900 mt-2.5">${esc(registeredCourse)} 수강 과목 안내</h1>
+              <p class="text-sm text-slate-500 mt-1">아래 과목 타이틀을 클릭하면 해당 교육 영상으로 바로 이동합니다.</p>
+            </div>
+            <div class="flex sm:flex-col items-center sm:items-end gap-2 sm:gap-1 shrink-0 bg-slate-50 px-4 py-3 rounded-xl border border-slate-200">
+              <span class="text-xs font-medium text-slate-500">수강 현황</span>
+              <span class="text-lg font-extrabold text-blue-900">${completedCount} / ${videos.length}과목 완료</span>
+            </div>
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            ${videos.map((v) => {
-              const rec = state.enrollments_attendance.find((e) => e.user_id === user.id && e.video_id === v.id);
-              const pct = Math.round(rec?.progress_rate ?? 0);
-              const done = rec?.status === 'COMPLETED';
-              return `
-                <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col justify-between hover:shadow-md transition">
-                  <div>
-                    <div class="relative aspect-video bg-slate-100">
-                      <img src="${esc(v.thumbnail_url)}" alt="${esc(v.title)}" class="w-full h-full object-cover" />
-                      <div class="absolute top-3 left-3 flex gap-1.5">
-                        <span class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white/90 text-slate-800 shadow-sm">${esc(v.category)}</span>
-                        ${v.cohort_label ? `<span class="px-2 py-1 rounded-md text-xs font-semibold bg-blue-900/90 text-white shadow-sm">${esc(v.cohort_label)}</span>` : ''}
-                      </div>
-                      ${done ? `
-                        <span class="absolute top-3 right-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-600 text-white shadow-sm">
-                          <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> 출석 완료
-                        </span>
-                      ` : ''}
-                    </div>
-                    <div class="p-5 space-y-3">
-                      <h2 class="font-bold text-slate-900 line-clamp-2">${esc(v.title)}</h2>
-                      <p class="text-xs text-slate-500 flex items-center gap-1">
-                        <i data-lucide="clock" class="w-3.5 h-3.5"></i>
-                        수강 마감: ${esc(v.end_date || '상시 수강')} · 길이 ${fmtSec(v.duration_sec)}
-                      </p>
-                      <div class="space-y-1">
-                        <div class="flex justify-between text-xs font-medium">
-                          <span class="text-slate-500">진도율 (기준 ${v.required_rate}%)</span>
-                          <span class="text-blue-900 font-semibold">${pct}%</span>
+
+          ${videos.length === 0 ? `
+            <div class="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-2">
+              <p class="text-sm font-semibold text-slate-700">현재 등록하신 [${esc(registeredCourse)}] 과정에 개설된 과목이 없습니다.</p>
+              <p class="text-xs text-slate-500">관리자가 해당 과정 영상을 등록하면 이곳에 자동으로 표시됩니다.</p>
+            </div>
+          ` : `
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <span class="text-sm font-bold text-slate-800">[${esc(registeredCourse)}] 수강해야 하는 과목 목록 (${videos.length}과목)</span>
+                <span class="text-xs text-slate-500">과목명 클릭 시 강의 영상 재생</span>
+              </div>
+              <div class="divide-y divide-slate-100">
+                ${videos.map((v, idx) => {
+                  const rec = state.enrollments_attendance.find((e) => e.user_id === user.id && e.video_id === v.id);
+                  const pct = Math.round(rec?.progress_rate ?? 0);
+                  const done = rec?.status === 'COMPLETED';
+                  return `
+                    <div class="p-5 hover:bg-blue-50/40 transition flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div class="flex items-start gap-3.5 min-w-0 flex-1">
+                        <div class="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 mt-0.5 ${done ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-900'}">${idx + 1}</div>
+                        <div class="min-w-0 flex-1 space-y-2">
+                          <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-50 text-blue-900 border border-blue-100">${esc(v.category)}</span>
+                            ${v.cohort_label ? `<span class="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-600">${esc(v.cohort_label)}</span>` : ''}
+                            ${done ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">출석 완료</span>` : pct > 0 ? `<span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">수강 중 (${pct}%)</span>` : `<span class="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-500">미수강</span>`}
+                          </div>
+                          <button type="button" onclick="navigate('watch', '${v.id}')" class="text-left group inline-flex items-center gap-1.5 text-base sm:text-lg font-bold text-slate-900 hover:text-blue-900 transition">
+                            <span class="group-hover:underline">${esc(v.title)}</span>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 group-hover:text-blue-900"></i>
+                          </button>
+                          <div class="flex flex-wrap items-center gap-4 pt-0.5">
+                            <div class="flex items-center gap-2 min-w-[180px] flex-1 max-w-xs">
+                              <div class="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                                <div class="h-full ${done ? 'bg-emerald-600' : 'bg-blue-900'}" style="width: ${Math.min(100, pct)}%"></div>
+                              </div>
+                              <span class="text-xs font-bold text-slate-700 w-10 text-right">${pct}%</span>
+                            </div>
+                            <span class="text-xs text-slate-500">마감: ${esc(v.end_date || '상시 수강')} · 기준 ${v.required_rate}%</span>
+                          </div>
                         </div>
-                        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                          <div class="h-full ${done ? 'bg-emerald-600' : 'bg-blue-900'}" style="width: ${Math.min(100, pct)}%"></div>
-                        </div>
+                      </div>
+                      <div class="flex sm:flex-col items-stretch sm:items-end gap-2 shrink-0">
+                        <button onclick="navigate('watch', '${v.id}')" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-900 text-white text-xs font-semibold hover:bg-blue-800 transition">
+                          <i data-lucide="play-circle" class="w-4 h-4"></i>
+                          <span>${done ? '영상 다시 보기' : pct > 0 ? '이어서 시청' : '영상 시청하기'}</span>
+                        </button>
+                        ${done ? `<button onclick="openCertificateModal('${v.id}')" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-semibold hover:bg-emerald-100">수료증</button>` : ''}
                       </div>
                     </div>
-                  </div>
-                  <div class="px-5 pb-5 flex gap-2">
-                    <button onclick="navigate('watch', '${v.id}')" class="flex-1 py-2.5 rounded-xl bg-blue-900 text-white text-sm font-semibold flex items-center justify-center gap-2 hover:bg-blue-800 transition">
-                      <i data-lucide="play-circle" class="w-4 h-4"></i>
-                      <span>${done ? '다시 보기' : pct > 0 ? '이어서 시청하기' : '강의 시청하기'}</span>
-                    </button>
-                    ${done ? `
-                      <button onclick="openCertificateModal('${v.id}')" class="px-3.5 py-2.5 rounded-xl border border-blue-200 bg-blue-50 text-blue-900 text-xs font-bold hover:bg-blue-100">수료증</button>
-                    ` : ''}
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          `}
         </div>
       `;
     }
