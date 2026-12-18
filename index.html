@@ -539,12 +539,14 @@
     }
 
     function getAttendanceRows(filters = {}) {
-      const students = state.profiles.filter((p) => p.role === 'USER');
+      const students = state.profiles.filter((p) => p.role === 'USER' && !p.archived);
       const rows = [];
       for (const v of state.videos) {
         if (filters.videoId && filters.videoId !== 'ALL' && v.id !== filters.videoId) continue;
         if (filters.cohort && filters.cohort !== 'ALL' && v.cohort_label !== filters.cohort) continue;
         for (const u of students) {
+          const studentCourse = u.course_category || (u.member_type === '중개보조원' ? '직무교육' : '연수교육');
+          if (v.category !== studentCourse) continue;
           const rec = state.enrollments_attendance.find((e) => e.user_id === u.id && e.video_id === v.id);
           const cert = state.certificates.find((c) => c.user_id === u.id && c.video_id === v.id);
           const completed = rec?.status === 'COMPLETED';
